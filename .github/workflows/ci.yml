@@ -20,14 +20,21 @@ concurrency:
 
 jobs:
   check:
+    # Branch protection requires a check named `check`, which the 8.5 run keeps.
+    name: ${{ matrix.php == '8.5' && 'check' || format('check (PHP {0})', matrix.php) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.6 checks the sites before the servers upgrade (Fusani-Applications/operations#218).
+        php: ['8.5', '8.6']
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: ${{ matrix.php }}
           extensions: curl, json
           tools: composer:v2
           coverage: none
