@@ -33,12 +33,15 @@ final class GitHubIssueRepository implements IssueRepository
     /**
      * Find an issue from a reference such as "bluebird-www#39", "bluebird-www 39" or "Owner/bluebird-www#39".
      *
+     * The issue gets the repository's name from its URL, not from the reference: GitHub also answers to a
+     * renamed repository's old name, which wouldn't match the config's lists.
+     *
      * @param string $reference The issue reference.
      *
      * @return Issue
      *
      * @throws InvalidArgumentException When the reference can't be read.
-     * @throws RuntimeException When gh can't find the issue.
+     * @throws RuntimeException When gh can't find the issue, or its URL isn't an issue's.
      */
     public function find(string $reference): Issue
     {
@@ -51,7 +54,13 @@ final class GitHubIssueRepository implements IssueRepository
         $owner = $match[1] !== '' ? $match[1] : $this->defaultOwner;
         $data = $this->json(['gh', 'issue', 'view', $match[3], '-R', "{$owner}/{$match[2]}", '--json', 'title,url']);
 
-        return new Issue($owner, $match[2], (int) $match[3], (string) $data['title'], (string) $data['url']);
+        $url = (string) $data['url'];
+
+        if (!preg_match('~^https://[^/]+/([^/]+)/([^/]+)/issues/\d+$~', $url, $current)) {
+            throw new RuntimeException("Can't tell which repository {$url} is in.");
+        }
+
+        return new Issue($current[1], $current[2], (int) $match[3], (string) $data['title'], $url);
     }
 
     /**

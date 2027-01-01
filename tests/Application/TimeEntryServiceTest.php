@@ -60,7 +60,10 @@ final class TimeEntryServiceTest extends TestCase
         );
         $issues->add(new Issue('acme-studio', 'studio-www', 54, 'Blog', 'https://example.test/54'), []);
 
+        $issues->add(new Issue('acme-studio', 'robin-www', 7, 'Gallery', 'https://example.test/7'), ['client-bluebird']);
+
         $projects = new FakeProjectRepository();
+        $projects->add(new Project('p5', 'robin-www'));
         $this->site = new Project('p1', 'bluebird-www');
         $projects->add($this->site);
         $projects->add(new Project('p2', 'studio-www'));
@@ -75,7 +78,7 @@ final class TimeEntryServiceTest extends TestCase
             $projects,
             $this->tasks,
             $this->entries,
-            new BillingPolicy(['harbor-clinic'], ['client-bluebird'], ['Bluebird Research'])
+            new BillingPolicy(['harbor-clinic'], ['client-bluebird'], ['Bluebird Research'], ['robin-www'])
         );
         $this->today = new DateTimeImmutable('2026-10-01');
     }
@@ -99,6 +102,27 @@ final class TimeEntryServiceTest extends TestCase
         $this->assertSame(75, $prepared->entry()->duration()->minutes());
         $this->assertSame([], $this->tasks->saved);
         $this->assertSame([], $this->entries->saved);
+    }
+
+    /**
+     * Check that time on an unbilled repo is logged as not billed, and on other repos as billable.
+     *
+     * @return void
+     */
+    public function testLogsUnbilledRepositoriesAsNotBilled(): void
+    {
+        $unbilled = $this->service->log(
+            new LogTimeRequest('robin-www#7', new Duration(40), $this->today),
+            $this->today
+        );
+        $billed = $this->service->prepare(
+            new LogTimeRequest('bluebird-www#39', new Duration(40), $this->today),
+            $this->today
+        );
+
+        $this->assertSame('e1', $unbilled->entry()->id());
+        $this->assertFalse($unbilled->entry()->isBillable());
+        $this->assertTrue($billed->entry()->isBillable());
     }
 
     /**

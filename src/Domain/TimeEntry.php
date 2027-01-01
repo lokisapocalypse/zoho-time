@@ -27,6 +27,8 @@ final class TimeEntry
 
     private readonly string $notes;
 
+    private readonly bool $isBillable;
+
     /**
      * Create a time entry.
      *
@@ -36,6 +38,7 @@ final class TimeEntry
      * @param DateTimeImmutable $date     The day the work was done.
      * @param Duration          $duration Time spent.
      * @param string            $notes    Notes shown on the entry.
+     * @param bool              $isBillable Whether the client is billed for it.
      */
     public function __construct(
         ?string $id,
@@ -43,7 +46,8 @@ final class TimeEntry
         string $userId,
         DateTimeImmutable $date,
         Duration $duration,
-        string $notes
+        string $notes,
+        bool $isBillable = true
     ) {
         $this->id = $id;
         $this->task = $task;
@@ -51,10 +55,11 @@ final class TimeEntry
         $this->date = $date->setTime(0, 0);
         $this->duration = $duration;
         $this->notes = $notes;
+        $this->isBillable = $isBillable;
     }
 
     /**
-     * Bill time worked on an issue, with hours rounded up to the quarter hour.
+     * Log time worked on an issue, with hours rounded up to the quarter hour.
      *
      * The notes are for the client: the given wording, or else the issue's title. They never carry
      * the repository, issue number or GitHub link.
@@ -66,6 +71,7 @@ final class TimeEntry
      * @param Duration          $worked Time actually spent, before rounding.
      * @param DateTimeImmutable $today  Today's date, so future days can be refused.
      * @param string|null       $notes  Client-facing notes, or null for the issue's title.
+     * @param bool              $isBillable Whether the client is billed for it.
      *
      * @return self
      *
@@ -78,11 +84,12 @@ final class TimeEntry
         DateTimeImmutable $date,
         Duration $worked,
         DateTimeImmutable $today,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $isBillable = true
     ): self {
         $notes = $notes === null || trim($notes) === '' ? $issue->title() : $notes;
 
-        return self::billed($task, $userId, $date, $worked, $today, $notes);
+        return self::rounded($task, $userId, $date, $worked, $today, $notes, $isBillable);
     }
 
     /**
@@ -113,7 +120,7 @@ final class TimeEntry
             throw new DomainException('Time logged without an issue needs notes for the client.');
         }
 
-        return self::billed($task, $userId, $date, $worked, $today, $notes);
+        return self::rounded($task, $userId, $date, $worked, $today, $notes, true);
     }
 
     /**
@@ -125,18 +132,20 @@ final class TimeEntry
      * @param Duration          $worked Time actually spent, before rounding.
      * @param DateTimeImmutable $today  Today's date, so future days can be refused.
      * @param string            $notes  Client-facing notes.
+     * @param bool              $isBillable Whether the client is billed for it.
      *
      * @return self
      *
      * @throws DomainException When the date is in the future or the notes are too long for Zoho.
      */
-    private static function billed(
+    private static function rounded(
         Task $task,
         string $userId,
         DateTimeImmutable $date,
         Duration $worked,
         DateTimeImmutable $today,
-        string $notes
+        string $notes,
+        bool $isBillable
     ): self {
         if ($date->setTime(0, 0) > $today->setTime(0, 0)) {
             throw new DomainException("Can't log time on {$date->format('Y-m-d')}: it's in the future.");
@@ -148,7 +157,7 @@ final class TimeEntry
             throw new DomainException('Notes can be at most ' . self::MAX_NOTES_LENGTH . ' characters.');
         }
 
-        return new self(null, $task, $userId, $date, $worked->roundedUpToQuarterHour(), $notes);
+        return new self(null, $task, $userId, $date, $worked->roundedUpToQuarterHour(), $notes, $isBillable);
     }
 
     /**
@@ -210,7 +219,7 @@ final class TimeEntry
     }
 
     /**
-     * Get the time billed.
+     * Get the time logged, already rounded.
      *
      * @return Duration
      */
@@ -227,5 +236,15 @@ final class TimeEntry
     public function notes(): string
     {
         return $this->notes;
+    }
+
+    /**
+     * Tell whether the client is billed for the entry.
+     *
+     * @return bool
+     */
+    public function isBillable(): bool
+    {
+        return $this->isBillable;
     }
 }

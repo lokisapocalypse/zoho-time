@@ -61,7 +61,7 @@ final class TimeEntryService
      *
      * @return PreparedEntry
      *
-     * @throws \ZohoTime\Domain\NotBillableException When the issue's repository isn't billed.
+     * @throws \ZohoTime\Domain\NotBillableException When time isn't logged for the issue's repository.
      * @throws TaskNotFoundException When the existing task isn't on the project.
      * @throws \ZohoTime\Domain\TaskNameTooLongException When the new task's name is too long for Zoho.
      * @throws \DomainException When the date is in the future or the notes are too long.
@@ -70,7 +70,8 @@ final class TimeEntryService
     public function prepare(LogTimeRequest $request, DateTimeImmutable $today): PreparedEntry
     {
         $issue = $this->issues->find($request->reference());
-        $this->policy->assertBillable($issue, $this->issues->topicsOf($issue));
+        $topics = $this->issues->topicsOf($issue);
+        $this->policy->assertLoggable($issue, $topics);
 
         $project = $this->projects->findForRepository($issue->repository());
         $taskName = $request->taskName() ?? $issue->taskName();
@@ -84,7 +85,8 @@ final class TimeEntryService
             $request->date(),
             $request->worked(),
             $today,
-            $request->notes()
+            $request->notes(),
+            $this->policy->isBillable($issue->repository(), $topics)
         );
 
         return new PreparedEntry(
@@ -104,7 +106,7 @@ final class TimeEntryService
      *
      * @return PreparedEntry The saved entry.
      *
-     * @throws \ZohoTime\Domain\NotBillableException When the issue's repository isn't billed.
+     * @throws \ZohoTime\Domain\NotBillableException When time isn't logged for the issue's repository.
      * @throws TaskNotFoundException When the existing task isn't on the project.
      * @throws \ZohoTime\Domain\TaskNameTooLongException When the new task's name is too long for Zoho.
      * @throws \DomainException When the date is in the future or the notes are too long.

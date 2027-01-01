@@ -24,7 +24,12 @@ final class BillingPolicyTest extends TestCase
      */
     protected function setUp(): void
     {
-        $this->policy = new BillingPolicy(['harbor-clinic'], ['client-bluebird'], ['Bluebird Research']);
+        $this->policy = new BillingPolicy(
+            ['harbor-clinic'],
+            ['client-bluebird'],
+            ['Bluebird Research'],
+            ['Robin-www']
+        );
     }
 
     /**
@@ -66,7 +71,7 @@ final class BillingPolicyTest extends TestCase
     {
         $this->expectException(NotBillableException::class);
 
-        $this->policy->assertBillable(
+        $this->policy->assertLoggable(
             new Issue('acme-studio', 'studio-www', 54, 'Something', 'https://github.com/x'),
             []
         );
@@ -94,5 +99,19 @@ final class BillingPolicyTest extends TestCase
         $this->expectException(NotBillableException::class);
 
         $this->policy->assertProjectBillable(new Project('p2', 'bluebird-www'));
+    }
+
+    /**
+     * Check that an unbilled repo can have time logged but isn't billed, even with a billable topic.
+     *
+     * @return void
+     */
+    public function testLogsUnbilledRepositoriesWithoutBillingThem(): void
+    {
+        $issue = new Issue('acme-studio', 'robin-www', 1, 'Blog', 'https://example.test/1');
+
+        $this->policy->assertLoggable($issue, ['client-bluebird']);
+
+        $this->assertFalse($this->policy->isBillable('robin-www', ['client-bluebird']));
     }
 }

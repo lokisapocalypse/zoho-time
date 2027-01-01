@@ -6,7 +6,7 @@ I bill clients through Zoho Invoice and track the work as GitHub issues. Copying
 
 What it does:
 
-- **Only bills client work.** A repo is billable if it's listed in the config or has one of the configured topics (e.g. `client-bluebird`). Anything else is refused with exit code 3.
+- **Only bills client work.** A repo is billable if it's listed in the config or has one of the configured topics (e.g. `client-bluebird`). A repo in `unbilled_repositories` is logged too, as not billed. Anything else is refused with exit code 3.
 - **One Zoho project per repo, one task per issue.** The task is named after the issue's title and created the first time time is logged to it. `--task` puts the time on an existing task instead (a retainer, say), and never creates one. `--task-name` names the new task instead, for a title that's too long for Zoho (at most 99 characters) or not right for an invoice; a title that's too long is refused at the preview rather than cut off.
 - **Keeps invoices clean.** Clients see task names and notes, so nothing sent to Zoho includes the repo name, issue number or GitHub link. Notes default to the issue's title, and `--notes` sets friendlier wording.
 - **Previews before saving.** Nothing is written without `--confirm`. The Claude Code skill shows you the preview and only saves after you say yes.
@@ -37,7 +37,7 @@ zoho-time auth
 
 `recurring` defaults to the current month; `--month` logs an earlier one. Its preview numbers the entries and says whether each is due (marking any whose task will be created), already logged, or can't be logged (no such project); `--skip` leaves out entries by number.
 
-Exit codes: 0 ok, 1 error (including a recurring entry that can't be logged), 2 bad arguments, 3 the repo (or, for `log-project`, the project) isn't billable.
+Exit codes: 0 ok, 1 error (including a recurring entry that can't be logged), 2 bad arguments, 3 the repo (or, for `log-project`, the project) isn't one that time is logged for.
 
 ## Setup
 
@@ -54,6 +54,7 @@ Requires PHP 8.4+ with curl, Composer, and an authenticated `gh`.
    - `organization_id`: in Zoho Invoice under Settings → Organization Profile.
    - `github_owner`: the GitHub user or organization for short references like `bluebird-www#39`.
    - `billable_repositories` and `billable_topics`: which repos are billable, by name or by topic.
+   - `unbilled_repositories` (optional): repos whose time is logged as not billed, by name. It wins over the two lists above, and covers `log` only: `log-project` and `recurring` entries are always billable. Names go without the owner.
    - `billable_projects` (optional): Zoho projects that `log-project` can log to without an issue, by name.
    - `projects`: only for repos whose Zoho project isn't named exactly like the repo (matched case-insensitively), e.g. `{"harbor-clinic": "Harbor Family Clinic"}`.
    - `recurring` (optional): the entries logged every month, each with the Zoho `project` name, the `task` on it (created if missing), the `time` (e.g. `0:06`, not rounded) and client-facing `notes`.
@@ -86,7 +87,7 @@ CI (`.github/workflows/ci.yml`) runs both on every pull request and on pushes to
 
 The code is layered, with the business rules on the domain objects rather than in services:
 
-- **`src/Domain`:** `Duration` parses and rounds time, `BillingPolicy` decides what's billable, `Task::forIssue()` names a task and refuses names too long for Zoho, `TimeEntry` refuses future dates and supplies default notes, and `RecurringEntry` dates a month's entry, refuses months that aren't over and spots one already logged. The repository interfaces live here too.
+- **`src/Domain`:** `Duration` parses and rounds time, `BillingPolicy` decides where time can be logged and whether it's billed, `Task::forIssue()` names a task and refuses names too long for Zoho, `TimeEntry` refuses future dates and supplies default notes, and `RecurringEntry` dates a month's entry, refuses months that aren't over and spots one already logged. The repository interfaces live here too.
 - **`src/Application`:** `TimeEntryService` and `RecurringEntryService` each run a use case: it loads the issue, project and task through repositories, asks the domain objects to build the entry, and saves it only when confirmed. It holds no rules of its own.
 - **`src/Infrastructure`:** the Zoho API client and OAuth token refresh, GitHub via the `gh` CLI, and the macOS Keychain. Each sits behind an interface, so the tests swap in fakes (`tests/Fakes`).
 

@@ -171,6 +171,32 @@ final class ZohoRepositoriesTest extends ZohoTestCase
     }
 
     /**
+     * Check that an entry that isn't billed is posted that way, and read back the same.
+     *
+     * @return void
+     */
+    public function testSavesAndReadsAnUnbilledTimeEntry(): void
+    {
+        $date = new DateTimeImmutable('2026-10-01');
+        $task = new Task('t1', new Project('p1', 'robin-www'), 'Gallery');
+        $this->http->respond(['code' => 0, 'time_entry' => ['time_entry_id' => 'e1']], 201);
+        $this->http->respond(['code' => 0, 'time_entries' => [[
+            'time_entry_id' => 'e1',
+            'project_id' => 'p1',
+            'task_id' => 't1',
+            'log_date' => '2026-10-01',
+            'log_time' => '00:45',
+            'is_billable' => false,
+        ]]]);
+        $repository = new ZohoTimeEntryRepository($this->client);
+
+        $repository->save(new TimeEntry(null, $task, 'u1', $date, new Duration(45), 'Gallery', false));
+
+        $this->assertFalse(json_decode((string) $this->http->requests[0]['body'], true)['is_billable']);
+        $this->assertFalse($repository->onDate($date)[0]->isBillable());
+    }
+
+    /**
      * Check that a day's entries are listed with a custom date filter and read back.
      *
      * @return void

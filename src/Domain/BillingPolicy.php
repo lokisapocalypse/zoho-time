@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace ZohoTime\Domain;
 
 /**
- * Decides which repositories' issues, and which Zoho projects without issues, are billed.
+ * Decides which repositories' issues, and which Zoho projects without issues, time can be logged on, and
+ * whether that time is billed.
  */
 final class BillingPolicy
 {
@@ -18,18 +19,27 @@ final class BillingPolicy
     /** @var list<string> */
     private readonly array $billableProjects;
 
+    /** @var list<string> */
+    private readonly array $unbilledRepositories;
+
     /**
      * Create the policy.
      *
      * @param list<string> $billableRepositories Repositories that are always billed, e.g. ["harbor-clinic"].
      * @param list<string> $billableTopics       Repository topics that mark a client repo, e.g. ["client-bluebird"].
      * @param list<string> $billableProjects     Zoho projects that time can be logged to without an issue.
+     * @param list<string> $unbilledRepositories Repositories whose time is logged as not billed, even if they're also billable.
      */
-    public function __construct(array $billableRepositories, array $billableTopics, array $billableProjects = [])
-    {
+    public function __construct(
+        array $billableRepositories,
+        array $billableTopics,
+        array $billableProjects = [],
+        array $unbilledRepositories = []
+    ) {
         $this->billableRepositories = array_map('strtolower', $billableRepositories);
         $this->billableTopics = array_map('strtolower', $billableTopics);
         $this->billableProjects = $billableProjects;
+        $this->unbilledRepositories = array_map('strtolower', $unbilledRepositories);
     }
 
     /**
@@ -61,6 +71,10 @@ final class BillingPolicy
      */
     public function isBillable(string $repository, array $topics): bool
     {
+        if ($this->isLoggedUnbilled($repository)) {
+            return false;
+        }
+
         if (in_array(strtolower($repository), $this->billableRepositories, true)) {
             return true;
         }
@@ -69,18 +83,30 @@ final class BillingPolicy
     }
 
     /**
-     * Refuse to bill an issue whose repository isn't billable.
+     * Tell whether a repository's time is logged as not billed.
      *
-     * @param Issue        $issue  The issue to bill.
+     * @param string $repository The repository name.
+     *
+     * @return bool
+     */
+    private function isLoggedUnbilled(string $repository): bool
+    {
+        return in_array(strtolower($repository), $this->unbilledRepositories, true);
+    }
+
+    /**
+     * Refuse to log time on an issue whose repository is neither billable nor logged as not billed.
+     *
+     * @param Issue        $issue  The issue to log time on.
      * @param list<string> $topics The repository's GitHub topics.
      *
      * @return void
      *
-     * @throws NotBillableException When the repository isn't billable.
+     * @throws NotBillableException When time isn't logged for the repository.
      */
-    public function assertBillable(Issue $issue, array $topics): void
+    public function assertLoggable(Issue $issue, array $topics): void
     {
-        if (!$this->isBillable($issue->repository(), $topics)) {
+        if (!$this->isBillable($issue->repository(), $topics) && !$this->isLoggedUnbilled($issue->repository())) {
             throw new NotBillableException(
                 "{$issue->repository()} isn't billable: only "
                 . implode(', ', $this->billableRepositories)

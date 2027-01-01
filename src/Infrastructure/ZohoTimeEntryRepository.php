@@ -45,7 +45,7 @@ final class ZohoTimeEntryRepository implements TimeEntryRepository
             'user_id' => $entry->userId(),
             'log_date' => $entry->date()->format('Y-m-d'),
             'log_time' => $entry->duration()->toZohoLogTime(),
-            'is_billable' => true,
+            'is_billable' => $entry->isBillable(),
             'notes' => $entry->notes(),
         ]);
 
@@ -133,7 +133,8 @@ final class ZohoTimeEntryRepository implements TimeEntryRepository
             (string) ($row['user_id'] ?? ''),
             new DateTimeImmutable((string) $row['log_date']),
             Duration::fromZohoLogTime((string) $row['log_time']),
-            (string) ($row['notes'] ?? '')
+            (string) ($row['notes'] ?? ''),
+            (bool) ($row['is_billable'] ?? true)
         );
     }
 }

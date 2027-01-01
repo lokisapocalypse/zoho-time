@@ -43,7 +43,8 @@ final class Application
         Usage:
           zoho-time log <repo#issue> <time> [--date=YYYY-MM-DD] [--task=<name or ID> | --task-name=<name>]
                         [--notes=<text>] [--confirm]
-              Preview (or, with --confirm, save) a billable time entry on the issue's task.
+              Preview (or, with --confirm, save) a time entry on the issue's task, billed unless
+              the repo is in unbilled_repositories in the config.
               <time> is e.g. 1h05m, 40m, 1.25h or 1:05; it's rounded up to the quarter hour.
               --date defaults to today. --task logs on an existing task instead (never created).
               --task-name names the issue's task when its title is too long (at most 99 characters)
@@ -199,12 +200,13 @@ final class Application
         $saved = $service->log($request, $this->today);
         $entry = $saved->entry();
         $this->line(sprintf(
-            'Saved time entry %s: %s on "%s" (%s), %s.',
+            'Saved time entry %s: %s on "%s" (%s), %s%s.',
             (string) $entry->id(),
             $this->hours($entry->duration()),
             $entry->task()->name(),
             $entry->task()->project()->name(),
-            $entry->date()->format('Y-m-d')
+            $entry->date()->format('Y-m-d'),
+            $entry->isBillable() ? '' : ' (not billed)'
         ));
 
         return self::EXIT_OK;
@@ -286,6 +288,7 @@ final class Application
             $this->hours($entry->duration()),
             $prepared->worked()->toHuman()
         ));
+        $this->line('Billing:  ' . ($entry->isBillable() ? 'billable' : 'NOT billed (unbilled_repositories in the config)'));
         $this->line('Notes:    ' . $entry->notes());
 
         foreach ($prepared->sameDayEntries() as $existing) {
@@ -697,12 +700,13 @@ final class Application
     private function describe(TimeEntry $entry): string
     {
         return sprintf(
-            '%s  %s  %6s  %s / %s',
+            '%s  %s  %6s  %s / %s%s',
             (string) $entry->id(),
             $entry->date()->format('Y-m-d'),
             $this->hours($entry->duration()),
             $entry->task()->project()->name(),
-            $entry->task()->name()
+            $entry->task()->name(),
+            $entry->isBillable() ? '' : ' (not billed)'
         );
     }
 
