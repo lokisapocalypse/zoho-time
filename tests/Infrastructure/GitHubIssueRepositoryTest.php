@@ -64,6 +64,21 @@ final class GitHubIssueRepositoryTest extends TestCase
     }
 
     /**
+     * Check that an issue found by a renamed repository's old name gets the current one.
+     *
+     * @return void
+     */
+    public function testUsesARenamedRepositorysCurrentName(): void
+    {
+        $this->runner->answer(
+            ['gh', 'issue', 'view', '7', '-R', 'acme-studio/sparrow-www', '--json', 'title,url'],
+            '{"title":"Gallery","url":"https://github.com/acme-studio/robin-www/issues/7"}'
+        );
+
+        $this->assertSame('robin-www', $this->issues->find('sparrow-www#7')->repository());
+    }
+
+    /**
      * Check that the repository's topics are read.
      *
      * @return void
@@ -72,7 +87,7 @@ final class GitHubIssueRepositoryTest extends TestCase
     {
         $this->runner->answer(
             ['gh', 'issue', 'view', '39', '-R', 'acme-studio/bluebird-www', '--json', 'title,url'],
-            '{"title":"T","url":"U"}'
+            '{"title":"T","url":"https://github.com/acme-studio/bluebird-www/issues/39"}'
         );
         $this->runner->answer(['gh', 'api', 'repos/acme-studio/bluebird-www/topics'], '{"names":["client-bluebird"]}');
 

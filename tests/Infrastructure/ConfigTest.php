@@ -101,6 +101,45 @@ final class ConfigTest extends TestCase
     }
 
     /**
+     * Check that the repositories logged as not billed are read, and default to none.
+     *
+     * @return void
+     */
+    public function testReadsUnbilledRepositories(): void
+    {
+        $this->assertSame([], $this->load(null)->unbilledRepositories());
+
+        file_put_contents($this->path, json_encode([
+            'data_center' => 'com',
+            'organization_id' => '1',
+            'github_owner' => 'acme-studio',
+            'unbilled_repositories' => ['robin-www'],
+        ]));
+
+        $this->assertSame(['robin-www'], Config::load($this->path)->unbilledRepositories());
+    }
+
+    /**
+     * Check that an unbilled repository with its owner is refused, since it would never match.
+     *
+     * @return void
+     */
+    public function testRefusesAnUnbilledRepositoryWithItsOwner(): void
+    {
+        file_put_contents($this->path, json_encode([
+            'data_center' => 'com',
+            'organization_id' => '1',
+            'github_owner' => 'acme-studio',
+            'unbilled_repositories' => ['acme-studio/robin-www'],
+        ]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('takes names without the owner');
+
+        Config::load($this->path);
+    }
+
+    /**
      * Write a config with the given recurring entries and load it.
      *
      * @param list<array<string, string>>|null $recurring The "recurring" list, or null to leave it out.

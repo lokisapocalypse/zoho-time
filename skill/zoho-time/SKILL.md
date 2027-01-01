@@ -5,13 +5,14 @@ description: Log billable time on a GitHub issue, or on a Zoho project directly 
 
 # Log time to Zoho Invoice
 
-The `zoho-time` CLI creates a billable time entry on the Zoho project for the issue's repository, on a task named by the issue's title (e.g. `Nightly database backups`), creating the task the first time. Without `--confirm` it only previews; nothing reaches Zoho.
+The `zoho-time` CLI creates a time entry, billable unless the repo is in `unbilled_repositories`, on the Zoho project for the issue's repository, on a task named by the issue's title (e.g. `Nightly database backups`), creating the task the first time. Without `--confirm` it only previews; nothing reaches Zoho.
 
 **Clients see task names and notes on their invoices.** Nothing sent to Zoho carries the repo name, issue number or GitHub link; those appear only in the preview, for the user.
 
 ## When
 
 - Which repos are billable is set in the CLI's config (`billable_repositories` and `billable_topics` in `~/.config/zoho-time/config.json`), and may also be spelled out in the user's own instructions. When an issue in a billable repo is done or the session ends, propose an entry.
+- A repo in `unbilled_repositories` has its time logged the same way, but as not billed: the preview's `Billing:` line says `NOT billed`. That covers `log` only, so never use `log-project` or `recurring` for work that shouldn't be billed. Still propose an entry, and say it isn't billed when asking for confirmation.
 - If you're not sure whether a repo is billable, run the preview: the CLI exits with code 3 ("isn't billable") for any other repo. Then say so and stop; don't propose an entry.
 
 ## Steps
@@ -26,7 +27,7 @@ The `zoho-time` CLI creates a billable time entry on the Zoho project for the is
    zoho-time log <repo>#<issue> <time> [--date=YYYY-MM-DD] [--task="<existing task name or ID>" | --task-name="<new task name>"] [--notes="<client-facing text>"]
    ```
    `--task` only uses an existing task; it fails rather than creating one. `--task-name` names the issue's own task (created if new) and can't be combined with `--task`.
-5. **Ask for confirmation.** Show the issue (e.g. `bluebird-www #39`), the task name (and whether it's new or existing), the Zoho project, the date, the hours and the notes from the preview. Say how the hours were estimated so they can be adjusted, with the user's review time on its own line for them to confirm or correct, and mention any "Warning: this task already has … logged that day" line. Ask whether to save it.
+5. **Ask for confirmation.** Show the issue (e.g. `bluebird-www #39`), the task name (and whether it's new or existing), the Zoho project, the date, the hours, whether it's billed and the notes from the preview. Say how the hours were estimated so they can be adjusted, with the user's review time on its own line for them to confirm or correct, and mention any "Warning: this task already has … logged that day" line. Ask whether to save it.
 6. **Only after a clear yes** in this conversation, run the same command with `--confirm` and report the saved entry ID. If the hours, date, task or notes are adjusted, preview again and re-confirm. A **no** means the issue isn't billed: skip it and don't ask again.
 
 Never pass `--confirm` without that yes, even when asked to log time in the same message. A request to log time is not a confirmation of the previewed entry.

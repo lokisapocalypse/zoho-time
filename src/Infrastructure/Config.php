@@ -45,6 +45,9 @@ final class Config
     /** @var list<string> */
     private readonly array $billableProjects;
 
+    /** @var list<string> */
+    private readonly array $unbilledRepositories;
+
     /**
      * Create the config.
      *
@@ -56,6 +59,7 @@ final class Config
      * @param array<string, string> $projectNames         Zoho project name per repository, where it differs from the repository name.
      * @param list<RecurringEntry>  $recurringEntries     Entries logged every month.
      * @param list<string>          $billableProjects     Zoho projects time can be logged to without an issue.
+     * @param list<string>          $unbilledRepositories Repositories whose time is logged as not billed.
      *
      * @throws RuntimeException When the data center isn't known.
      */
@@ -67,7 +71,8 @@ final class Config
         array $billableTopics,
         array $projectNames,
         array $recurringEntries = [],
-        array $billableProjects = []
+        array $billableProjects = [],
+        array $unbilledRepositories = []
     ) {
         if (!isset(self::DATA_CENTERS[$dataCenter])) {
             throw new RuntimeException(
@@ -84,6 +89,7 @@ final class Config
         $this->projectNames = $projectNames;
         $this->recurringEntries = $recurringEntries;
         $this->billableProjects = $billableProjects;
+        $this->unbilledRepositories = $unbilledRepositories;
     }
 
     /**
@@ -129,6 +135,17 @@ final class Config
             }
         }
 
+        $unbilled = array_values(array_map('strval', $data['unbilled_repositories'] ?? []));
+
+        foreach ($unbilled as $repository) {
+            // It would never match, and the repository could be billed.
+            if (str_contains($repository, '/')) {
+                throw new RuntimeException(
+                    "{$path}: \"unbilled_repositories\" takes names without the owner, not \"{$repository}\"."
+                );
+            }
+        }
+
         return new self(
             $data['data_center'],
             $data['organization_id'],
@@ -137,7 +154,8 @@ final class Config
             array_values(array_map('strval', $data['billable_topics'] ?? [])),
             array_map('strval', $data['projects'] ?? []),
             self::recurringFrom($path, $data['recurring'] ?? []),
-            array_values(array_map('strval', $data['billable_projects'] ?? []))
+            array_values(array_map('strval', $data['billable_projects'] ?? [])),
+            $unbilled
         );
     }
 
@@ -261,6 +279,16 @@ final class Config
     public function billableProjects(): array
     {
         return $this->billableProjects;
+    }
+
+    /**
+     * Get the repositories whose time is logged as not billed.
+     *
+     * @return list<string>
+     */
+    public function unbilledRepositories(): array
+    {
+        return $this->unbilledRepositories;
     }
 
     /**
